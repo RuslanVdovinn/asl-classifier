@@ -46,6 +46,32 @@ class LoadedModel:
     class_names: tuple[str, ...]
 
 
+def _resolve_metadata(name: str, checkpoint: dict) -> dict:
+    meta = Config.MODELS[name]
+    raw_names = checkpoint.get("class_names", Config.CLASS_NAMES)
+    if not isinstance(raw_names, (list, tuple)):
+        raise ModelLoadError(f"Некорректный class_names в чекпоинте '{name}'")
+
+    class_names = tuple(raw_names)
+    if len(class_names) != Config.NUM_CLASSES:
+        raise ModelLoadError(
+            f"В чекпоинте '{name}' {len(class_names)} классов, "
+            f"ожидается {Config.NUM_CLASSES}"
+        )
+
+    img_size = checkpoint.get("img_size", meta["img_size"])
+    if not isinstance(img_size, int) or img_size <= 0:
+        raise ModelLoadError(f"Некорректный img_size в чекпоинте '{name}'")
+
+    return {
+        "class_names": class_names,
+        "img_size": img_size,
+        "mean": checkpoint.get("mean", meta["mean"]),
+        "std": checkpoint.get("std", meta["std"]),
+        "transform": checkpoint.get("transform", meta["transform"]),
+    }
+
+
 def load_model(name: str) -> LoadedModel:
     meta = Config.MODELS[name]
     model = BUILDERS[name](Config.NUM_CLASSES)
@@ -62,11 +88,12 @@ def load_model(name: str) -> LoadedModel:
     except Exception as exc:
         raise ModelLoadError(f"Не удалось загрузить модель '{name}': {exc}") from exc
 
+    metadata = _resolve_metadata(name, checkpoint)
     transform = get_transforms(
-        model_type=meta["transform"],
-        img_size=meta["img_size"],
-        mean=meta["mean"],
-        std=meta["std"],
+        model_type=metadata["transform"],
+        img_size=metadata["img_size"],
+        mean=metadata["mean"],
+        std=metadata["std"],
     )[1]
 
     print(f"Загружена модель '{name}' ({meta['label']})")
@@ -74,7 +101,7 @@ def load_model(name: str) -> LoadedModel:
         name=name,
         model=model.to(Config.DEVICE).eval(),
         transform=transform,
-        class_names=Config.CLASS_NAMES,
+        class_names=metadata["class_names"],
     )
 
 
