@@ -2,14 +2,14 @@ import json
 import logging
 import sys
 import time
-import traceback
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from .config import Config
 from .inference.inference import predict
-from .model_registry import ModelStore
+from .model_registry import ModelLoadError, ModelStore
 
 DEBUG = "--debug" in sys.argv
 
@@ -24,6 +24,20 @@ app.config.from_object(Config)
 app.extensions["model_store"] = ModelStore()
 
 METRICS_PATH = Path(__file__).resolve().parents[1] / "reports" / "metrics.json"
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_too_large(_error):
+    limit_mb = Config.MAX_CONTENT_LENGTH // (1024 * 1024)
+    return (
+        jsonify(
+            {
+                "success": False,
+                "error": f"Файл слишком большой. Максимум {limit_mb} МБ.",
+            }
+        ),
+        413,
+    )
 
 
 def load_metrics():
@@ -48,8 +62,7 @@ def allowed_file(filename):
 def index():
     metrics = load_metrics()
     models_meta = [
-        {"name": k, **v, "metrics": metrics.get(k)}
-        for k, v in Config.MODELS.items()
+        {"name": k, **v, "metrics": metrics.get(k)} for k, v in Config.MODELS.items()
     ]
     return render_template(
         "index.html", models=models_meta, default=Config.DEFAULT_MODEL
@@ -94,10 +107,39 @@ def predict_endpoint():
         t_infer = time.perf_counter()
         class_name, confidence, top3 = predict(image_bytes, loaded)
         infer_ms = (time.perf_counter() - t_infer) * 1000
-    except Exception as e:
-        logger.exception(f"Ошибка инференса (модель={model_name})")
-        traceback.print_exc()
-        return jsonify({"success": False, "error": f"Ошибка инференса: {e}"}), 500
+    except ValueError:
+        logger.exception("Не удалось прочитать изображение (модель=%s)", model_name)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Не удалось прочитать изображение",
+                }
+            ),
+            400,
+        )
+    except ModelLoadError:
+        logger.exception("Модель недоступна (модель=%s)", model_name)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Модель временно недоступна",
+                }
+            ),
+            503,
+        )
+    except Exception:
+        logger.exception("Ошибка инференса (модель=%s)", model_name)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Внутренняя ошибка сервера",
+                }
+            ),
+            500,
+        )
 
     total_ms = (time.perf_counter() - t_start) * 1000
     logger.info(

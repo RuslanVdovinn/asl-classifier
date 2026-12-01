@@ -36,17 +36,33 @@
         document.getElementById("uploadForm").onsubmit = async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const resp = await fetch("/predict", { method: "POST", body: formData });
-            const data = await resp.json();
             const div = document.getElementById("result");
             div.style.display = "block";
-            if (data.success) {
-                div.innerHTML = `<strong>Модель:</strong> ${data.model}<br>
-                    <strong>Результат:</strong> ${data.prediction} 
-                    (уверенность: ${(data.confidence*100).toFixed(2)}%)<br>
-                    <small>Top-3: ${data.top3.map(t => `${t.class} — ${(t.probability*100).toFixed(1)}%`).join(", ")}</small>`;
-            } else {
-                div.textContent = "Ошибка: " + data.error;
+
+            try {
+                const resp = await fetch("/predict", { method: "POST", body: formData });
+                let data = null;
+                try {
+                    data = await resp.json();
+                } catch (err) {
+                    data = null;
+                }
+
+                if (!resp.ok || !data) {
+                    div.textContent = "Ошибка: " + (data && data.error ? data.error : `сервер вернул ${resp.status}`);
+                    return;
+                }
+
+                if (data.success) {
+                    div.innerHTML = `<strong>Модель:</strong> ${data.model}<br>
+                        <strong>Результат:</strong> ${data.prediction}
+                        (уверенность: ${(data.confidence*100).toFixed(2)}%)<br>
+                        <small>Top-3: ${data.top3.map(t => `${t.class} — ${(t.probability*100).toFixed(1)}%`).join(", ")}</small>`;
+                } else {
+                    div.textContent = "Ошибка: " + data.error;
+                }
+            } catch (err) {
+                div.textContent = "Ошибка сети. Попробуйте ещё раз.";
             }
         };
     </script>
