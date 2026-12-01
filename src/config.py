@@ -74,4 +74,5 @@ class Config:
     DEFAULT_MODEL = "efficientnet"
 
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024
+    MAX_IMAGE_PIXELS = 50_000_000
     ALLOWED_EXTENSIONS = ("jpg", "jpeg", "png")

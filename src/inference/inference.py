@@ -2,18 +2,27 @@ import io
 
 import torch
 import torch.nn.functional as F
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from ..config import Config
 from ..model_registry import LoadedModel
 
 
-def predict(image_bytes: bytes, loaded: LoadedModel):
+def load_image(image_bytes: bytes) -> Image.Image:
     try:
-        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    except (UnidentifiedImageError, OSError) as e:
+        with Image.open(io.BytesIO(image_bytes)) as image:
+            if image.width * image.height > Config.MAX_IMAGE_PIXELS:
+                raise ValueError(
+                    f"Изображение слишком большое: {image.width}×{image.height} "
+                    f"(максимум {Config.MAX_IMAGE_PIXELS} пикселей)"
+                )
+            return ImageOps.exif_transpose(image).convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as e:
         raise ValueError(f"Не удалось открыть изображение: {e}")
 
+
+def predict(image_bytes: bytes, loaded: LoadedModel):
+    image = load_image(image_bytes)
     tensor = loaded.transform(image).unsqueeze(0).to(Config.DEVICE)
 
     with torch.no_grad():
