@@ -69,6 +69,11 @@ def index():
     )
 
 
+@app.route("/health")
+def health():
+    return jsonify({"success": True})
+
+
 @app.route("/predict", methods=["POST"])
 def predict_endpoint():
     t_start = time.perf_counter()

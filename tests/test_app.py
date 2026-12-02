@@ -29,6 +29,12 @@ def test_predict_without_file(client):
     assert response.get_json() == {"success": False, "error": "Файл не передан"}
 
 
+def test_health(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json() == {"success": True}
+
+
 def test_predict_invalid_image_returns_400(client, monkeypatch):
     monkeypatch.setitem(app.extensions, "model_store", DummyStore())
 
