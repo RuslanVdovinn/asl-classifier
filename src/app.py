@@ -74,6 +74,11 @@ def health():
     return jsonify({"success": True})
 
 
+@app.route("/models")
+def models():
+    return jsonify({"success": True, "models": list(Config.MODELS.keys())})
+
+
 @app.route("/predict", methods=["POST"])
 def predict_endpoint():
     t_start = time.perf_counter()

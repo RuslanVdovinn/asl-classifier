@@ -3,6 +3,7 @@ import io
 import pytest
 
 from src.app import app
+from src.config import Config
 from src.model_registry import ModelLoadError
 
 
@@ -33,6 +34,15 @@ def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.get_json() == {"success": True}
+
+
+def test_models(client):
+    response = client.get("/models")
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "success": True,
+        "models": list(Config.MODELS.keys()),
+    }
 
 
 def test_predict_invalid_image_returns_400(client, monkeypatch):
