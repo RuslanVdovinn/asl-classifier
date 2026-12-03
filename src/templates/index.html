@@ -2,36 +2,41 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ASL Recognition — 3 модели</title>
-    <style>
-        body { font-family: sans-serif; max-width: 640px; margin: 40px auto; }
-        .result { margin-top: 20px; padding: 15px; background: #f0f8ff; border-radius: 8px; }
-        .model-info { font-size: 0.9em; color: #666; }
-        select, input, button { font-size: 1em; padding: 6px; margin: 4px 0; }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <h1>Распознавание жестов ASL</h1>
-    <p>Загрузите изображение руки (JPG/PNG, до 5 МБ).</p>
-    <p><a href="/docs">Swagger / OpenAPI</a></p>
-    
-    <form id="uploadForm">
-        <label>Модель:
-            <select name="model" id="modelSelect">
-                {% for m in models %}
-                <option value="{{ m.name }}" {% if m.name == default %}selected{% endif %}>
-                    {{ m.label }}{% if m.metrics %} — acc {{ "%.1f"|format(m.metrics.accuracy * 100) }}%, F1 {{ "%.3f"|format(m.metrics.macro_f1) }}, n={{ m.metrics.n }}{% else %} — нет оценки{% endif %} ({{ m.params }})
-                </option>
-                {% endfor %}
-            </select>
-        </label>
-        <div class="model-info" id="modelInfo"></div>
-        <br>
-        <input type="file" name="file" accept=".jpg,.jpeg,.png" required>
-        <button type="submit">Распознать</button>
-    </form>
-    
-    <div id="result" class="result" style="display:none;"></div>
+    <main class="page">
+        <header class="page-header">
+            <h1>Распознавание жестов ASL</h1>
+            <p>Загрузите изображение руки (JPG/PNG, до 5 МБ).</p>
+            <p class="docs-link"><a href="/docs">Swagger / OpenAPI</a></p>
+        </header>
+
+        <section class="card">
+            <form id="uploadForm" class="upload-form">
+                <label class="field">Модель:
+                    <select name="model" id="modelSelect" class="select">
+                        {% for m in models %}
+                        <option value="{{ m.name }}" {% if m.name == default %}selected{% endif %}>
+                            {{ m.label }}{% if m.metrics %} — acc {{ "%.1f"|format(m.metrics.accuracy * 100) }}%, F1 {{ "%.3f"|format(m.metrics.macro_f1) }}, n={{ m.metrics.n }}{% else %} — нет оценки{% endif %} ({{ m.params }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <div class="model-info" id="modelInfo"></div>
+
+                <label class="field">Изображение:
+                    <input class="file-input" type="file" name="file" accept=".jpg,.jpeg,.png" required>
+                </label>
+
+                <button class="button" type="submit">Распознать</button>
+            </form>
+
+            <div id="result" class="result" aria-live="polite" style="display:none;"></div>
+        </section>
+    </main>
 
     <script>
         document.getElementById("uploadForm").onsubmit = async (e) => {

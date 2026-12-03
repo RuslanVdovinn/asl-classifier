@@ -1,0 +1,62 @@
+:root {
+    --color-bg: #f5f6f7;
+    --color-surface: #ffffff;
+    --color-text: #1f2933;
+    --color-muted: #6b7280;
+    --color-border: #e4e7eb;
+    --color-accent: #2563eb;
+    --color-error: #b91c1c;
+    --radius: 12px;
+    --space: 16px;
+    --max-width: 640px;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: var(--font);
+    line-height: 1.5;
+    color: var(--color-text);
+    background: var(--color-bg);
+}
+
+a {
+    color: var(--color-accent);
+}
+
+.page {
+    width: min(100% - 2rem, var(--max-width));
+    margin: 0 auto;
+    padding: 2rem 0;
+}
+
+.page-header {
+    margin-bottom: 1.5rem;
+}
+
+.page-header h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.75rem;
+}
+
+.page-header p {
+    margin: 0.25rem 0;
+    color: var(--color-muted);
+}
+
+.card {
+    padding: 1.5rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+/* TODO: .field and its label text */
+/* TODO: .select, .file-input */
+/* TODO: .button and hover/focus/disabled states */
+/* TODO: .result, success and error states */
+/* TODO: .model-info, .docs-link */
