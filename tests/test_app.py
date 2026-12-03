@@ -2,6 +2,7 @@ import io
 
 import pytest
 
+import src.app as app_module
 from src.app import app
 from src.config import Config
 from src.model_registry import ModelLoadError
@@ -36,13 +37,43 @@ def test_health(client):
     assert response.get_json() == {"success": True}
 
 
-def test_models(client):
+def test_models_returns_catalog_with_metrics(client, monkeypatch):
+    monkeypatch.setattr(
+        app_module,
+        "load_metrics_document",
+        lambda: {
+            "dataset": "data/external_test",
+            "models": {"simplecnn": {"macro_f1": 0.5, "n": 3}},
+        },
+    )
+
     response = client.get("/models")
+
     assert response.status_code == 200
     assert response.get_json() == {
         "success": True,
-        "models": list(Config.MODELS.keys()),
+        "dataset": "data/external_test",
+        "models": [
+            {"name": "simplecnn", "macro_f1": 0.5, "n": 3},
+            {"name": "resnet18", "macro_f1": None, "n": None},
+            {"name": "efficientnet", "macro_f1": None, "n": None},
+        ],
     }
+
+
+def test_models_without_metrics_returns_nulls(client, monkeypatch):
+    monkeypatch.setattr(app_module, "load_metrics_document", lambda: {})
+
+    response = client.get("/models")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["dataset"] is None
+    assert len(data["models"]) == len(Config.MODELS)
+    assert all(
+        model["macro_f1"] is None and model["n"] is None
+        for model in data["models"]
+    )
 
 
 def test_predict_invalid_image_returns_400(client, monkeypatch):

@@ -40,15 +40,18 @@ def handle_request_too_large(_error):
     )
 
 
-def load_metrics():
+def load_metrics_document():
     try:
-        data = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
-        return data.get("models", {})
+        return json.loads(METRICS_PATH.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     except (OSError, json.JSONDecodeError):
         logger.warning("Не удалось прочитать метрики: %s", METRICS_PATH, exc_info=True)
         return {}
+
+
+def load_metrics():
+    return load_metrics_document().get("models", {})
 
 
 def allowed_file(filename):
@@ -76,7 +79,31 @@ def health():
 
 @app.route("/models")
 def models():
-    return jsonify({"success": True, "models": list(Config.MODELS.keys())})
+    document = load_metrics_document()
+    metrics = document.get("models", {})
+    if not isinstance(metrics, dict):
+        metrics = {}
+
+    models_meta = []
+    for name in Config.MODELS:
+        entry = metrics.get(name)
+        if not isinstance(entry, dict):
+            entry = {}
+        models_meta.append(
+            {
+                "name": name,
+                "macro_f1": entry.get("macro_f1"),
+                "n": entry.get("n"),
+            }
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "dataset": document.get("dataset"),
+            "models": models_meta,
+        }
+    )
 
 
 @app.route("/predict", methods=["POST"])
