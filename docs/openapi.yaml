@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: ASL Classifier API
+  version: 1.0.0
+  description: |
+    HTTP API for the ASL alphabet classifier demo.
+
+    The models are loaded lazily on the first prediction request.
+    `GET /health` is a liveness probe: it does not load models.
+servers:
+  - url: /
+tags:
+  - name: health
+    description: Liveness checks.
+  - name: models
+    description: Configured models and their metrics.
+  - name: prediction
+    description: Image classification.
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Liveness probe
+      description: Returns 200 while the process is alive. It does not load models.
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /models:
+    get:
+      tags: [models]
+      operationId: listModels
+      summary: List configured models
+      description: |
+        Returns the configured model catalog. Metrics are nullable: they are
+        `null` when `reports/metrics.json` is missing or has no entry for a model.
+      responses:
+        '200':
+          description: Model catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelsResponse'
+  /predict:
+    post:
+      tags: [prediction]
+      operationId: predictSign
+      summary: Classify one ASL letter
+      description: |
+        Upload one JPG/PNG image. The first request for a model can be slower
+        because the checkpoint is loaded lazily.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPG or PNG image, up to 5 MB.
+                model:
+                  type: string
+                  enum: [simplecnn, resnet18, efficientnet]
+                  default: efficientnet
+                  description: Model key from the catalog.
+      responses:
+        '200':
+          description: Prediction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictionResponse'
+        '400':
+          description: Missing file, invalid extension, unreadable image, or unknown model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request body is larger than 5 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Model checkpoint is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+    ModelsResponse:
+      type: object
+      required: [success, dataset, models]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        dataset:
+          type: string
+          nullable: true
+          description: Dataset path from reports/metrics.json, if available.
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelInfo'
+    ModelInfo:
+      type: object
+      required: [name, macro_f1, n]
+      properties:
+        name:
+          type: string
+          example: resnet18
+        macro_f1:
+          type: number
+          format: float
+          nullable: true
+          minimum: 0
+          maximum: 1
+        n:
+          type: integer
+          nullable: true
+          minimum: 0
+    PredictionResponse:
+      type: object
+      required: [success, model, prediction, confidence, top3]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        model:
+          type: string
+          example: resnet18
+        prediction:
+          type: string
+          example: A
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          example: 0.989
+        top3:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Top3Item'
+    Top3Item:
+      type: object
+      required: [class, probability]
+      properties:
+        class:
+          type: string
+          example: A
+        probability:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: string
+          example: Не удалось прочитать изображение

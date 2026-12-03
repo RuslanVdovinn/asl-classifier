@@ -37,6 +37,20 @@ def test_health(client):
     assert response.get_json() == {"success": True}
 
 
+def test_docs(client):
+    response = client.get("/docs")
+    assert response.status_code == 200
+    assert "swagger-ui" in response.get_data(as_text=True)
+
+
+def test_openapi_spec(client):
+    response = client.get("/openapi.yaml")
+    assert response.status_code == 200
+    body = response.get_data(as_text=True)
+    assert "openapi: 3.0.3" in body
+    assert "/predict" in body
+
+
 def test_models_returns_catalog_with_metrics(client, monkeypatch):
     monkeypatch.setattr(
         app_module,

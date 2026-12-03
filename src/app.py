@@ -4,7 +4,7 @@ import sys
 import time
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .config import Config
@@ -24,6 +24,7 @@ app.config.from_object(Config)
 app.extensions["model_store"] = ModelStore()
 
 METRICS_PATH = Path(__file__).resolve().parents[1] / "reports" / "metrics.json"
+DOCS_DIR = Path(__file__).resolve().parents[1] / "docs"
 
 
 @app.errorhandler(RequestEntityTooLarge)
@@ -70,6 +71,16 @@ def index():
     return render_template(
         "index.html", models=models_meta, default=Config.DEFAULT_MODEL
     )
+
+
+@app.route("/docs")
+def api_docs():
+    return render_template("docs.html")
+
+
+@app.route("/openapi.yaml")
+def openapi_spec():
+    return send_from_directory(DOCS_DIR, "openapi.yaml", mimetype="application/yaml")
 
 
 @app.route("/health")
