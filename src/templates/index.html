@@ -44,6 +44,7 @@
             const formData = new FormData(e.target);
             const div = document.getElementById("result");
             div.style.display = "block";
+            div.classList.remove("result-success", "result-error");
 
             try {
                 const resp = await fetch("/predict", { method: "POST", body: formData });
@@ -55,19 +56,23 @@
                 }
 
                 if (!resp.ok || !data) {
+                    div.classList.add("result-error");
                     div.textContent = "Ошибка: " + (data && data.error ? data.error : `сервер вернул ${resp.status}`);
                     return;
                 }
 
                 if (data.success) {
+                    div.classList.add("result-success");
                     div.innerHTML = `<strong>Модель:</strong> ${data.model}<br>
                         <strong>Результат:</strong> ${data.prediction}
                         (уверенность: ${(data.confidence*100).toFixed(2)}%)<br>
                         <small>Top-3: ${data.top3.map(t => `${t.class} — ${(t.probability*100).toFixed(1)}%`).join(", ")}</small>`;
                 } else {
+                    div.classList.add("result-error");
                     div.textContent = "Ошибка: " + data.error;
                 }
             } catch (err) {
+                div.classList.add("result-error");
                 div.textContent = "Ошибка сети. Попробуйте ещё раз.";
             }
         };
