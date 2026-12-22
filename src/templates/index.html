@@ -35,6 +35,9 @@
             </form>
 
             <div id="result" class="result" aria-live="polite" style="display:none;"></div>
+            <figure class="preview">
+                <img id="image"></img>
+            </figure>
         </section>
     </main>
 
@@ -42,7 +45,10 @@
         document.getElementById("uploadForm").onsubmit = async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
+            const file = formData.get("file")
+            console.log(file)
             const div = document.getElementById("result");
+            const image = document.getElementById("image");
             div.style.display = "block";
             div.classList.remove("result-success", "result-error");
 
@@ -62,6 +68,7 @@
                 }
 
                 if (data.success) {
+                    image.src = URL.createObjectURL(file)
                     div.classList.add("result-success");
                     div.innerHTML = `<strong>Модель:</strong> ${data.model}<br>
                         <strong>Результат:</strong> ${data.prediction}
