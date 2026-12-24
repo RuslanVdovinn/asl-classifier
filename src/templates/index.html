@@ -35,21 +35,39 @@
             </form>
 
             <div id="result" class="result" aria-live="polite" style="display:none;"></div>
-            <figure class="preview">
-                <img id="image"></img>
+            <figure class="preview"  id="preview" hidden>
+                <img id="image" alt="Изображение для распознавания">
             </figure>
+            <span id="loader" class="loader" role="status" aria-label="Загрузка" hidden></span>
         </section>
     </main>
 
     <script>
+        let previewUrl = null;
+
+        const preview = document.getElementById("preview");
+        const image = document.getElementById("image");
+        const loader = document.getElementById("loader");
+
+        function clearPreview() {
+            preview.hidden = true;
+            image.removeAttribute("src");
+
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = null;
+            }
+        }
         document.getElementById("uploadForm").onsubmit = async (e) => {
             e.preventDefault();
+
             const formData = new FormData(e.target);
             const file = formData.get("file")
-            console.log(file)
             const div = document.getElementById("result");
-            const image = document.getElementById("image");
-            div.style.display = "block";
+
+            clearPreview();
+            loader.hidden = false;
+            div.style.display = "none";
             div.classList.remove("result-success", "result-error");
 
             try {
@@ -67,20 +85,29 @@
                     return;
                 }
 
-                if (data.success) {
-                    image.src = URL.createObjectURL(file)
-                    div.classList.add("result-success");
-                    div.innerHTML = `<strong>Модель:</strong> ${data.model}<br>
-                        <strong>Результат:</strong> ${data.prediction}
-                        (уверенность: ${(data.confidence*100).toFixed(2)}%)<br>
-                        <small>Top-3: ${data.top3.map(t => `${t.class} — ${(t.probability*100).toFixed(1)}%`).join(", ")}</small>`;
-                } else {
+                if (!data.success) {
                     div.classList.add("result-error");
                     div.textContent = "Ошибка: " + data.error;
+                    return;
                 }
+
+                previewUrl = URL.createObjectURL(file);
+                image.src = previewUrl;
+                preview.hidden = false;
+
+                div.classList.add("result-success");
+                div.innerHTML = `<strong>Модель:</strong> ${data.model}<br>
+                    <strong>Результат:</strong> ${data.prediction}
+                    (уверенность: ${(data.confidence*100).toFixed(2)}%)<br>
+                    <small>Top-3: ${data.top3.map(t => `${t.class} — ${(t.probability*100).toFixed(1)}%`).join(", ")}</small>`;
+
             } catch (err) {
+                clearPreview();
                 div.classList.add("result-error");
                 div.textContent = "Ошибка сети. Попробуйте ещё раз.";
+            } finally {
+                loader.hidden = true;
+                div.style.display = "block";
             }
         };
     </script>
